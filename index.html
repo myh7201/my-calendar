@@ -491,6 +491,10 @@
 #eventModal .counter-editor-label>svg{width:20px;height:20px;flex:none;color:#686d74}
 #eventModal .counter-editor-value{display:flex;align-items:center;gap:8px;color:var(--ed-sub);font-size:15px;font-weight:400;white-space:nowrap}
 #eventModal .counter-editor-value>svg{width:16px;height:16px;flex:none}
+.task-counter-editor .counter-editor-label,.task-counter-editor .counter-editor-value{display:flex;align-items:center;gap:8px}
+.task-counter-editor .counter-editor-value{color:#758195;white-space:nowrap}
+.dark .task-counter-editor .counter-editor-value{color:#a3afbf}
+.task-counter-editor svg{width:16px;height:16px;flex:none}
 #eventModal .event-editor-footer[hidden]{display:none!important}
 .desktop-week-grid{display:grid;grid-template-columns:40px repeat(7,minmax(0,1fr));box-sizing:border-box;min-width:0;width:100%}
 .desktop-week-grid>*{min-width:0}
@@ -908,6 +912,7 @@ html[data-follow-phone-font="true"] body,html[data-follow-phone-font="true"] bod
 <div><label for="taskEditTime" class="block text-xs text-ink-500 mb-1">截止時間（可選）</label><input id="taskEditTime" type="text" inputmode="text" placeholder="HH:MM" aria-label="截止時間 HH:MM" autocomplete="off" class="w-full min-w-0 p-3 rounded-xl border border-ink-200 dark:border-ink-700 bg-transparent"></div>
 </div>
 <div><label for="taskEditCategory" class="block text-xs text-ink-500 mb-1">分類</label><select id="taskEditCategory" class="w-full p-3 rounded-xl border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900"></select></div>
+<div id="taskEditCounterControl"></div>
 <p id="taskEditError" role="alert" class="text-xs text-rose-500" hidden></p>
 <div class="flex justify-end gap-2"><button id="cancelTaskEditBtn" type="button" class="px-4 py-2 text-sm text-ink-500">取消</button><button type="submit" class="px-5 py-2 rounded-xl text-white bg-brand-600 text-sm font-semibold">儲存</button></div>
 </form></div>
@@ -953,7 +958,7 @@ select{font-family:inherit}
 
 <div id="taskReadModal" role="dialog" aria-modal="true" aria-labelledby="taskReadHeading" class="hidden v21-overlay">
 <div class="task-read-panel"><header><h3 id="taskReadHeading"><i data-lucide="eye"></i>任務詳情</h3><button type="button" id="taskReadX" aria-label="關閉任務詳情">✕</button></header>
-<div class="task-read-content"><div class="task-read-title-row"><h4 id="taskReadTitle"></h4><span id="taskReadState"></span></div><div class="task-read-category"><span id="taskReadDot"></span><span id="taskReadCategory"></span></div><div class="task-read-due"><i data-lucide="calendar"></i><span id="taskReadDue"></span></div></div>
+<div class="task-read-content"><div class="task-read-title-row"><h4 id="taskReadTitle"></h4><span id="taskReadState"></span></div><div class="task-read-category"><span id="taskReadDot"></span><span id="taskReadCategory"></span></div><div class="task-read-due"><i data-lucide="calendar"></i><span id="taskReadDue"></span></div><div id="taskReadCounter"></div></div>
 <footer><button id="taskReadDelete" type="button"><i data-lucide="trash-2"></i>刪除</button><div><button id="taskReadClose" type="button">關閉</button><button id="taskReadEdit" type="button"><i data-lucide="edit-3"></i>編輯</button></div></footer></div></div>
 <div id="statDateModal" role="dialog" aria-modal="true" aria-labelledby="statDateTitle" class="hidden v21-overlay">
 <div class="stat-date-sheet"><header><button id="statDateClose" type="button" aria-label="關閉日期選擇">✕</button><h3 id="statDateTitle">選擇日期</h3><span></span></header>
@@ -3059,11 +3064,22 @@ select{font-family:inherit}
   }
   function getCounterEventInfo(evt,mode,center=new Date()){
     const target=getCounterOccurrence(evt,mode,center);
-    if(!target)return null;
+    return target?{evt,...counterDateInfo(target,center)}:null;
+  }
+  function getTaskCounterDate(task){
+    if(!task?.dueAt)return null;
+    const due=new Date(task.dueAt);
+    return Number.isFinite(due.getTime())?due:null;
+  }
+  function getTaskCounterInfo(task,center=new Date()){
+    const target=getTaskCounterDate(task);
+    return target?{task,...counterDateInfo(target,center)}:null;
+  }
+  function counterDateInfo(target,center){
     const today=new Date(center);today.setHours(0,0,0,0);
     const targetDay=new Date(target);targetDay.setHours(0,0,0,0);
     const diff=counterDiffDays(today,targetDay);
-    return {evt,target,targetDay,diff,isFuture:diff>0,isPast:diff<0,isToday:diff===0};
+    return {target,targetDay,diff,isFuture:diff>0,isPast:diff<0,isToday:diff===0};
   }
   function counterEventDateText(d){
     const x=new Date(d);const wd=['日','一','二','三','四','五','六'][x.getDay()];
@@ -3078,9 +3094,9 @@ select{font-family:inherit}
     const age=getYearsLabel(evt,info.target);
     return age?`${evt.title} · ${age}`:evt.title;
   }
-  function getCounterSelectedEvents(mode){
+  function getCounterSelectedItems(mode){
     const ids=new Set(getCounterSelectedIds(mode));
-    return state.events
+    const events=state.events
       .filter(e=>{
         if(!e || !ids.has(String(e.id))) return false;
         const modes=Array.isArray(e.counterModes)?e.counterModes:[];
@@ -3089,6 +3105,8 @@ select{font-family:inherit}
       })
       .map(e=>getCounterEventInfo(e,mode))
       .filter(Boolean);
+    const tasks=state.tasks.filter(task=>counterModesFor(task).includes(mode)).map(task=>getTaskCounterInfo(task)).filter(Boolean);
+    return [...events,...tasks];
   }
   window.updateCounterSyncIndicator=function(status,error){
     const el=document.getElementById('counterSyncIndicator');
@@ -3099,7 +3117,10 @@ select{font-family:inherit}
     el.dataset.status=status||'';
   };
 
-  function counterModesFor(evt){return ['up','down'].filter(m=>(evt?.counterModes||[]).includes(m));}
+  function counterModesFor(item){
+    const modes=Array.isArray(item?.counterModes)?item.counterModes:[];
+    return ['up','down'].filter(mode=>modes.includes(mode));
+  }
   function counterValueText(info,mode){
     if(!info)return '請先填寫有效日期';
     if(!info.diff)return '今天';
@@ -3108,12 +3129,21 @@ select{font-family:inherit}
   }
   async function persistCounterChanges(changes){
     const changed=[];
-    changes.forEach(({id,modes})=>{
+    let changedTasks=false;
+    changes.forEach(({id,modes,kind})=>{
+      if(kind==='task'){
+        const task=state.tasks.find(item=>String(item.id)===String(id));
+        if(!getTaskCounterDate(task))return;
+        task.counterModes=counterModesFor({counterModes:modes});
+        changedTasks=true;
+        return;
+      }
       const index=state.events.findIndex(e=>String(e.id)===String(id));if(index<0)return;
       const evt={...state.events[index],counterModes:['up','down'].filter(m=>modes.includes(m))};
       state.events[index]=evt;changed.push(evt);
       ['up','down'].forEach(mode=>{const ids=new Set(getCounterSelectedIds(mode));if(evt.counterModes.includes(mode))ids.add(String(id));else ids.delete(String(id));setCounterSelectedIds(mode,Array.from(ids));});
     });
+    if(changedTasks)saveTasks();
     if(!changed.length)return;
     state.counterSelectedIds=getCounterSelectedIds(state.counterMode);
     saveEvents(false);saveCounterSettings();
@@ -3134,9 +3164,12 @@ select{font-family:inherit}
     dialog.onclose=()=>{if(counterSheetReturnFocus?.isConnected)counterSheetReturnFocus.focus({preventScroll:true});};
     dialog.showModal();return dialog;
   }
-  function openCounterModeSheet(evt,apply,initialModes){
+  function openCounterModeSheet(evt,apply,initialModes,kind='event'){
     const modes=new Set(initialModes||counterModesFor(evt));
-    const body=`<p class="counter-sheet-hint">可同時選擇兩項；全部取消即可移出計日。</p>${['up','down'].map(m=>`<label class="counter-mode-choice"><input type="checkbox" data-counter-mode="${m}" ${modes.has(m)?'checked':''}><span><strong>${m==='up'?'正數':'倒數'}</strong><small>${m==='up'?'從事件日期計算已過天數':'距離下一次事件還有幾天'}</small></span></label>`).join('')}`;
+    const descriptions=kind==='task'
+      ?{up:'從任務截止日期計算已過天數',down:'距離任務截止日期還有幾天'}
+      :{up:'從事件日期計算已過天數',down:'距離下一次事件還有幾天'};
+    const body=`<p class="counter-sheet-hint">可同時選擇兩項；全部取消即可移出計日。</p>${['up','down'].map(m=>`<label class="counter-mode-choice"><input type="checkbox" data-counter-mode="${m}" ${modes.has(m)?'checked':''}><span><strong>${m==='up'?'正數':'倒數'}</strong><small>${descriptions[m]}</small></span></label>`).join('')}`;
     const dialog=counterSheet('事件計日',body,'<button type="button" id="counterModeConfirm" class="counter-primary">確定</button>');
     dialog.querySelector('#counterModeConfirm').onclick=async e=>{
       const selected=Array.from(dialog.querySelectorAll('[data-counter-mode]:checked')).map(x=>x.dataset.counterMode);
@@ -3178,18 +3211,25 @@ select{font-family:inherit}
     };
   }
   function openCounterInfo(info){
+    if(info.task){
+      openTaskDetails(info.task.id);
+      return;
+    }
     const target=info.target,ds=new Date(target),de=new Date(target);ds.setHours(0,0,0,0);de.setHours(23,59,59,999);
     const occurrences=[];expandEvent(info.evt,ds,de,occurrences);
     const occurrence=occurrences.find(e=>new Date(e._occStart).getTime()===target.getTime())||occurrences[0]||info.evt;
     openEventDetailModal(occurrence);
   }
+  function counterItemKey(info){return info.task?'task:'+info.task.id:'event:'+info.evt.id;}
   function counterCardHtml(info,mode){
-    const cat=getCat(info.evt.category),age=getYearsLabel(info.evt,info.target);
-    return `<button type="button" class="counter-result-card" data-counter-event="${escapeHtml(String(info.evt.id))}"><span class="counter-category-dot" style="background:${cat.color}"></span><span class="counter-result-title"><span class="counter-result-name"><strong>${escapeHtml(info.evt.title)}</strong>${age?`<span class="event-age-badge ${getTypeBadgeClass(info.evt.eventType)}">${escapeHtml(age)}</span>`:''}</span><small>${counterEventDateText(info.target)}</small></span><span class="counter-result-value ${mode==='down'?'is-down':''}">${counterValueText(info,mode)}</span><span aria-hidden="true">›</span></button>`;
+    const {task,evt}=info,cat=getCat((task||evt).category),age=evt?getYearsLabel(evt,info.target):'';
+    const title=task?(task.text||'未命名任務'):evt.title;
+    const date=(task?'任務 · 截止 ':'')+counterEventDateText(info.target);
+    return `<button type="button" class="counter-result-card" data-counter-item="${escapeHtml(counterItemKey(info))}"><span class="counter-category-dot" style="background:${cat.color}"></span><span class="counter-result-title"><span class="counter-result-name"><strong>${escapeHtml(title)}</strong>${age?`<span class="event-age-badge ${getTypeBadgeClass(evt.eventType)}">${escapeHtml(age)}</span>`:''}</span><small>${date}</small></span><span class="counter-result-value ${mode==='down'?'is-down':''}">${counterValueText(info,mode)}</span><span aria-hidden="true">›</span></button>`;
   }
   function bindCounterCards(items){
-    document.querySelectorAll('[data-counter-event]').forEach(btn=>btn.onclick=()=>{
-      const info=items.find(x=>String(x.evt.id)===btn.dataset.counterEvent);if(info)openCounterInfo(info);
+    document.querySelectorAll('[data-counter-item]').forEach(btn=>btn.onclick=()=>{
+      const info=items.find(x=>counterItemKey(x)===btn.dataset.counterItem);if(info)openCounterInfo(info);
     });
   }
   function renderMyCounterModeView(){state.view='my-counter-results';renderMyCounterResultsView();}
@@ -3197,8 +3237,8 @@ select{font-family:inherit}
   function renderMyCounterResultsView(){
     const c=document.getElementById('calendarViewContainer'),mode=state.counterMode==='up'?'up':'down';
     state.counterMode=mode;
-    const items=getCounterSelectedEvents(mode),display=items.filter(i=>mode==='up'||i.diff>=0).sort((a,b)=>a.diff-b.diff),past=mode==='down'?items.filter(i=>i.diff<0):[];
-    c.innerHTML=`<div class="counter-page"><header class="counter-page-header"><button type="button" id="counterHomeBack" aria-label="返回我的">‹</button><h2>事件計日</h2><button type="button" id="counterAddBtn" class="counter-add-button">＋ 加入事件</button></header><div class="counter-tabs">${['down','up'].map(m=>`<button type="button" data-counter-tab="${m}" class="${mode===m?'active':''}" aria-pressed="${mode===m}">${m==='down'?'倒數':'正數'}</button>`).join('')}</div><div class="counter-result-list">${display.length?display.map(i=>counterCardHtml(i,mode)).join(''):'<div class="counter-empty">尚未加入事件，點右上方「加入事件」。</div>'}</div>${mode==='down'?`<button type="button" id="counterPastBtn" class="counter-past-link">過往倒數${past.length?' · '+past.length:''} ›</button>`:''}</div>`;
+    const items=getCounterSelectedItems(mode),display=items.filter(i=>mode==='up'||i.diff>=0).sort((a,b)=>a.diff-b.diff),past=mode==='down'?items.filter(i=>i.diff<0):[];
+    c.innerHTML=`<div class="counter-page"><header class="counter-page-header"><button type="button" id="counterHomeBack" aria-label="返回我的">‹</button><h2>事件計日</h2><button type="button" id="counterAddBtn" class="counter-add-button">＋ 加入</button></header><div class="counter-tabs">${['down','up'].map(m=>`<button type="button" data-counter-tab="${m}" class="${mode===m?'active':''}" aria-pressed="${mode===m}">${m==='down'?'倒數':'正數'}</button>`).join('')}</div><div class="counter-result-list">${display.length?display.map(i=>counterCardHtml(i,mode)).join(''):'<div class="counter-empty">尚未加入事件或任務。</div>'}</div>${mode==='down'?`<button type="button" id="counterPastBtn" class="counter-past-link">過往倒數${past.length?' · '+past.length:''} ›</button>`:''}</div>`;
     document.getElementById('counterHomeBack').onclick=()=>{state.view='my';renderAll();};
     document.getElementById('counterAddBtn').onclick=openCounterAddSheet;
     document.querySelectorAll('[data-counter-tab]').forEach(btn=>btn.onclick=()=>{state.counterMode=btn.dataset.counterTab;saveCounterSettings();renderAll();});
@@ -3206,25 +3246,44 @@ select{font-family:inherit}
     if(window.updateCounterSyncIndicator)window.updateCounterSyncIndicator(window.counterSettingsSyncStatus||'offline');
   }
   function renderMyCounterPastView(){
-    const items=getCounterSelectedEvents('down').filter(i=>i.diff<0).sort((a,b)=>b.diff-a.diff);
+    const items=getCounterSelectedItems('down').filter(i=>i.diff<0).sort((a,b)=>b.diff-a.diff);
     document.getElementById('calendarViewContainer').innerHTML=`<div class="counter-page"><header class="counter-page-header"><button type="button" id="counterPastBack" aria-label="返回事件計日">‹</button><h2>過往倒數</h2></header><div class="counter-result-list">${items.length?items.map(i=>counterCardHtml(i,'down')).join(''):'<div class="counter-empty">目前沒有過往倒數</div>'}</div></div>`;
     document.getElementById('counterPastBack').onclick=()=>{state.view='my-counter-results';renderAll();};bindCounterCards(items);
   }
   function openCounterAddSheet(){
-    const mode=state.counterMode==='up'?'up':'down',label=mode==='up'?'正數':'倒數',pending=new Set();
-    const dialog=counterSheet('加入事件計日',`<p class="counter-sheet-hint">選擇現有事件，直接加入${label}</p><input type="search" id="counterAddSearch" class="counter-search" placeholder="搜尋事件名稱" aria-label="搜尋事件名稱"><div id="counterAddList"></div>`,`<span id="counterAddCount">已選 0 個</span><button type="button" id="counterAddConfirm" class="counter-primary" disabled>加入${label}</button>`);
+    const mode=state.counterMode==='up'?'up':'down',label=mode==='up'?'正數':'倒數',pending=new Map();
+    const dialog=counterSheet('加入事件計日',`<p class="counter-sheet-hint">選擇事件或有截止日期的任務，加入${label}。</p><input type="search" id="counterAddSearch" class="counter-search" placeholder="搜尋事件或任務" aria-label="搜尋事件或任務"><div id="counterAddList"></div>`,`<span id="counterAddCount">已選 0 個</span><button type="button" id="counterAddConfirm" class="counter-primary" disabled>加入${label}</button>`);
     const list=dialog.querySelector('#counterAddList'),search=dialog.querySelector('#counterAddSearch'),confirm=dialog.querySelector('#counterAddConfirm');
     const render=()=>{
       const q=search.value.trim().toLowerCase(),ids=new Set(getCounterSelectedIds(mode));
-      const events=state.events.filter(e=>e&&e.start&&!isNaN(new Date(e.start))&&(e.title||'').toLowerCase().includes(q));
-      list.innerHTML=events.length?events.map(evt=>{const key=String(evt.id),added=ids.has(key)&&counterModesFor(evt).includes(mode);const info=getCounterEventInfo(evt,mode);return `<label class="counter-add-row${added?' already-added':''}"><input type="checkbox" data-add-counter="${escapeHtml(key)}" ${added||pending.has(key)?'checked':''} ${added?'disabled':''}><span><strong>${escapeHtml(evt.title)}</strong><small>${info?counterEventDateText(info.target):''}</small></span>${added?'<em>已加入</em>':''}</label>`;}).join(''):'<p class="counter-empty">找不到符合條件的事件</p>';
-      list.querySelectorAll('[data-add-counter]').forEach(input=>input.onchange=()=>{if(input.checked)pending.add(input.dataset.addCounter);else pending.delete(input.dataset.addCounter);update();});
+      const events=state.events.filter(event=>event?.start&&(event.title||'').toLowerCase().includes(q))
+        .map(event=>getCounterEventInfo(event,mode));
+      const tasks=state.tasks.filter(task=>task&&(task.text||'').toLowerCase().includes(q))
+        .map(task=>getTaskCounterInfo(task));
+      const candidates=[...events,...tasks].filter(Boolean);
+      list.innerHTML=candidates.length?candidates.map(info=>{
+        const {task,evt,target}=info,item=task||evt,key=counterItemKey(info);
+        const added=counterModesFor(item).includes(mode)&&(!!task||ids.has(String(evt.id)));
+        const date=(task?'任務 · 截止 ':'事件 · ')+counterEventDateText(target);
+        return `<label class="counter-add-row${added?' already-added':''}"><input type="checkbox" data-add-counter="${escapeHtml(key)}" ${added||pending.has(key)?'checked':''} ${added?'disabled':''}><span><strong>${escapeHtml(task?(task.text||'未命名任務'):evt.title)}</strong><small>${date}</small></span>${added?'<em>已加入</em>':''}</label>`;
+      }).join(''):'<p class="counter-empty">找不到符合條件的事件或任務</p>';
+      list.querySelectorAll('[data-add-counter]').forEach((input,index)=>input.onchange=()=>{
+        const {task,evt}=candidates[index];
+        const key=input.dataset.addCounter;
+        if(input.checked)pending.set(key,{kind:task?'task':'event',id:(task||evt).id});
+        else pending.delete(key);
+        update();
+      });
     };
     const update=()=>{dialog.querySelector('#counterAddCount').textContent=`已選 ${pending.size} 個`;confirm.disabled=pending.size===0;};
     search.oninput=render;render();
     confirm.onclick=async()=>{
       if(!pending.size)return;confirm.disabled=true;
-      const changes=Array.from(pending).map(id=>{const evt=state.events.find(e=>String(e.id)===id);return {id,modes:Array.from(new Set([...counterModesFor(evt),mode]))};});
+      const changes=Array.from(pending.values(),selection=>{
+        const items=selection.kind==='task'?state.tasks:state.events;
+        const item=items.find(item=>item.id===selection.id);
+        return {...selection,modes:[...counterModesFor(item),mode]};
+      });
       try{await persistCounterChanges(changes);dialog.close();state.view='my-counter-results';renderAll();showToast('已加入事件計日');}catch(err){confirm.disabled=false;showToast('未能儲存，請重試');}
     };
   }
@@ -3510,13 +3569,37 @@ select{font-family:inherit}
     const due=new Date(y,mo-1,d,...(time?time.split(':').map(Number):[23,59]),0,0);
     return {text,dueAt:due.toISOString(),dueHasTime:!!time,category};
   }
+  function mountTaskCounterControl(container,initialModes=[]){
+    let modes=counterModesFor({counterModes:initialModes});
+    container.innerHTML=`<button type="button" class="counter-editor-row task-counter-editor w-full flex items-center justify-between gap-3 p-3 text-sm rounded-xl border border-ink-200 dark:border-ink-700 text-left"><span class="counter-editor-label"><i data-lucide="hourglass" aria-hidden="true"></i><span>事件計日</span></span><span class="counter-editor-value"><span data-task-counter-summary></span><i data-lucide="chevron-right" aria-hidden="true"></i></span></button>`;
+    const summary=container.querySelector('[data-task-counter-summary]');
+    const update=()=>{summary.textContent=modes.map(mode=>mode==='up'?'正數':'倒數').join('、')||'未加入';};
+    container.querySelector('button').onclick=()=>openCounterModeSheet(null,selected=>{
+      modes=selected;
+      update();
+    },modes,'task');
+    update();
+    if(typeof lucide!=='undefined')lucide.createIcons();
+    return ()=>modes;
+  }
   function closeTaskDetails(){document.getElementById('taskReadModal').classList.add('hidden');}
   function openTaskDetails(id){
     const task=(state.tasks||[]).find(t=>t.id===id);if(!task)return;
-    closeDayDetail();const el=id=>document.getElementById(id),cat=getCat(task.category),due=new Date(task.dueAt);
+    closeDayDetail();const el=id=>document.getElementById(id),cat=getCat(task.category),due=getTaskCounterDate(task);
     el('taskReadTitle').textContent=task.text||'未命名任務';el('taskReadState').textContent=task.completed?'已完成':'未完成';
     el('taskReadCategory').textContent=cat.name;el('taskReadDot').style.backgroundColor=cat.color;
-    el('taskReadDue').textContent=isNaN(due.getTime())?'未設定截止日期':`${due.getFullYear()}年${due.getMonth()+1}月${due.getDate()}日 週${['日','一','二','三','四','五','六'][due.getDay()]} · ${task.dueHasTime?'截止 '+formatTime(due):'全天'}`;
+    el('taskReadDue').textContent=due?`${counterEventDateText(due)} · ${task.dueHasTime?'截止 '+formatTime(due):'全天'}`:'未設定截止日期';
+    const modes=counterModesFor(task),info=getTaskCounterInfo(task);
+    const counter=el('taskReadCounter');
+    counter.innerHTML=`<div class="counter-detail-box"><div><strong>事件計日</strong><button type="button">${!info?'設定截止日期':modes.length?'調整':'加入事件計日'} ›</button></div>${info?modes.map(mode=>`<p class="${mode==='down'?'is-down':''}">${mode==='up'?'正數':'倒數'} · ${counterValueText(info,mode)}</p>`).join(''):''}</div>`;
+    counter.querySelector('button').onclick=()=>{
+      if(!info){closeTaskDetails();openTaskEditor(id);return;}
+      openCounterModeSheet(task,async selected=>{
+        await persistCounterChanges([{kind:'task',id,modes:selected}]);
+        renderAll();
+        openTaskDetails(id);
+      },modes,'task');
+    };
     el('taskReadX').onclick=el('taskReadClose').onclick=closeTaskDetails;
     el('taskReadEdit').onclick=()=>{closeTaskDetails();openTaskEditor(id);};
     el('taskReadDelete').onclick=async()=>{
@@ -3574,9 +3657,10 @@ select{font-family:inherit}
     const field=id=>document.getElementById(id);
     field('taskEditId').value=task.id;
     field('taskEditTitle').value=task.text||'';
-    const due=new Date(task.dueAt);
-    field('taskEditDate').value=isNaN(due.getTime())?'':dateKey(due).replace(/-/g,'/');
-    field('taskEditTime').value=task.dueHasTime&&!isNaN(due.getTime())?formatTime(due):'';
+    const due=getTaskCounterDate(task);
+    field('taskEditDate').value=due?dateKey(due).replace(/-/g,'/'):'';
+    field('taskEditTime').value=task.dueHasTime&&due?formatTime(due):'';
+    const readModes=mountTaskCounterControl(field('taskEditCounterControl'),task.counterModes);
     const cats=state.categories.slice();
     if(task.category&&!cats.some(c=>c.id===task.category))cats.push({id:task.category,name:'原有分類'});
     field('taskEditCategory').innerHTML=cats.map(c=>`<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
@@ -3591,7 +3675,7 @@ select{font-family:inherit}
       if(!current){closeTaskEditor();showToast('這項任務已不存在');return;}
       try{
         const changes=readTaskEditValues(field('taskEditTitle').value,field('taskEditDate').value,field('taskEditTime').value,field('taskEditCategory').value);
-        Object.assign(current,changes);
+        Object.assign(current,changes,{counterModes:readModes()});
         saveTasks();closeTaskEditor();renderAll();showToast('任務已更新');
       }catch(err){field('taskEditError').textContent=err.message;field('taskEditError').hidden=false;}
     };
@@ -3640,6 +3724,7 @@ select{font-family:inherit}
               <div><label class="block text-[11px] font-bold text-ink-400 mb-1.5">截止時間（可選）</label><input type="text" id="taskDueTime" inputmode="text" autocomplete="off" placeholder="HH:MM" maxlength="5" class="w-full px-3 py-3 text-sm rounded-xl border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-950" aria-label="截止時間（HH:MM）"></div>
               <div><label class="block text-[11px] font-bold text-ink-400 mb-1.5">分類</label><select id="taskCategory" class="w-full px-3 py-3 text-sm rounded-xl border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-950">${catOptions}</select></div>
             </div>
+            <div id="taskAddCounterControl"></div>
             <div class="rounded-xl bg-ink-50 dark:bg-ink-800/60 p-3 text-xs text-ink-500">截止日期會同步顯示在月、週、日及日程檢視。完成後日曆上的任務會變灰並加刪除線；完成且日期已過的任務會自動移到「已過去任務」。</div>
             <div class="flex justify-end gap-2 pt-2"><button id="cancelTaskAddBtn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-ink-500 hover:bg-ink-100 dark:hover:bg-ink-800">取消</button><button id="addTaskBtn" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-tr from-brand-600 to-fuchsia-500 text-white text-sm font-semibold shadow-sm">新增任務</button></div>
           </div>
@@ -3672,7 +3757,21 @@ select{font-family:inherit}
     document.getElementById('cancelTaskAddBtn')?.addEventListener('click',()=>{state.taskViewMode='active';renderTasksView();});
 
     if(mode==='add'){
-      const addTask=async()=>{const input=document.getElementById('taskInput'),text=input.value.trim(),rawDate=document.getElementById('taskDueDate').value.trim(),time=document.getElementById('taskDueTime').value;if(!text)return;if(!rawDate){showToast('請輸入任務截止日期（YYYY/MM/DD）');return}const m=rawDate.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);if(!m){showToast('截止日期格式請使用 YYYY/MM/DD');return}const y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]),check=new Date(y,mo-1,d);if(check.getFullYear()!==y||check.getMonth()!==mo-1||check.getDate()!==d){showToast('請輸入有效的截止日期');return}const date=`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;if(time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)){showToast('截止時間格式請使用 HH:MM（24小時制）');return}const due=new Date(`${date}T${time||'23:59'}`);if(isNaN(due.getTime()))return;const task={id:`task_${Date.now()}`,text,completed:false,createdAt:Date.now(),dueAt:due.toISOString(),dueHasTime:!!time,category:document.getElementById('taskCategory').value||state.categories[0]?.id};state.tasks.push(task);saveTasks();state.taskViewMode='active';renderTasksView();renderAll()};
+      const readModes=mountTaskCounterControl(document.getElementById('taskAddCounterControl'));
+      const addTask=()=>{
+        const value=id=>document.getElementById(id).value;
+        const text=value('taskInput'),date=value('taskDueDate');
+        if(!text.trim())return;
+        if(!date.trim()){showToast('請輸入任務截止日期（YYYY/MM/DD）');return;}
+        let fields;
+        try{fields=readTaskEditValues(text,date,value('taskDueTime'),value('taskCategory')||state.categories[0]?.id);}
+        catch(error){showToast(error.message);return;}
+        const createdAt=Date.now();
+        state.tasks.push({id:`task_${createdAt}`,...fields,completed:false,createdAt,counterModes:readModes()});
+        saveTasks();
+        state.taskViewMode='active';
+        renderAll();
+      };
       document.getElementById('addTaskBtn').addEventListener('click',addTask);
       document.getElementById('taskInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229)addTask()});
     }
@@ -3744,7 +3843,8 @@ select{font-family:inherit}
     const redraw=all||settings||view==='my'||view==='my-stat-details'
       ||calendar&&(changes.has('events')||changes.has('tasks'))
       ||view==='tasks'&&changes.has('tasks')||view==='notes'&&changes.has('notes')
-      ||view.startsWith('my-counter')&&changes.has('events');
+      ||view.startsWith('my-counter')&&(changes.has('events')||changes.has('tasks'));
+    if(changes.has('tasks'))window.syncAndroidWidget?.();
     if(!redraw)return;
     renderAll();
   };
@@ -4838,20 +4938,20 @@ select{font-family:inherit}
         }
       }catch(e){}
       try{
-        if(typeof getCounterSelectedEvents==='function'){
-          countdowns=getCounterSelectedEvents('down')
+        if(typeof getCounterSelectedItems==='function'){
+          countdowns=getCounterSelectedItems('down')
             .filter(info=>info && info.diff>=0)
             .sort((a,b)=>a.diff-b.diff)
             .slice(0,10)
             .map(info=>{
-              const e=info.evt||{};
+              const {task,evt}=info,item=task||evt;
               const d=new Date(info.targetDay||info.target);
               const wd=['日','一','二','三','四','五','六'][d.getDay()];
               const dateLabel=`${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}（週${wd}）`;
-              const cat=typeof getCat==='function'?getCat(e.category):null;
+              const cat=typeof getCat==='function'?getCat(item.category):null;
               return {
-                id:String(e.id||''),
-                title:String(e.title||'未命名事件'),
+                id:task?counterItemKey(info):String(evt.id||''),
+                title:String(task?(task.text||'未命名任務'):(evt.title||'未命名事件')),
                 dateLabel:dateLabel,
                 diff:Number(info.diff)||0,
                 color:cat&&cat.color?String(cat.color):'#6366F1'

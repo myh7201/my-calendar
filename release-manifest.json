@@ -1,11 +1,11 @@
 {
-  "versionName": "2.0.45.2",
-  "versionCode": 32,
-  "baseVersion": "2.0.45.1",
+  "versionName": "2.0.45.3",
+  "versionCode": 33,
+  "baseVersion": "2.0.45.2",
   "auth": "github-app",
   "sync": "private-github-repository",
   "notes": "full-pages-mobile-editor-draft-journal-native-location",
-  "productionPagesVersion": "2.0.45.2",
+  "productionPagesVersion": "2.0.45.3",
   "runtimeGoogleFirebase": false,
   "physicalAndroidValidation": "not-run-no-device-connected"
 }
