@@ -1,12 +1,11 @@
 {
-  "version": "2.0.45.6",
-  "versionCode": 36,
+  "version": "2.0.45.7",
+  "versionCode": 37,
   "packageName": "com.yourname.calendar",
-  "apk": "Calendar_2.0.45.6.apk",
-  "sha256": "e876e702e751892152c83d11c7db41d829fa0b498a4da6434916eddc1df3aacb",
+  "apk": "Calendar_2.0.45.7.apk",
+  "sha256": "9abeb229e259883c507d66586e77fb3a689fec936a334e3ceecc760f885af868",
   "notes": [
-    "插畫按原比例完整顯示，補上完整聖誕禮物圖",
-    "半屏上下月跟隨手指移動，放手後滑入或回彈",
-    "日期標題和下方內容在拖動時保持固定"
+    "恢復貼邊、向左淡出的節日插畫，逐張檢查 53 張圖",
+    "修復半屏上下月的觸控拖動"
   ]
 }
