@@ -1,0 +1,15 @@
+{
+  "version": "2.0.45.5",
+  "versionCode": 35,
+  "packageName": "com.yourname.calendar",
+  "apk": "Calendar_2.0.45.5.apk",
+  "sha256": "5b10f237ad4e78c6d4113068a17ddd88c6cb8ddf76aab6eb2d5478550276d5aa",
+  "notes": [
+    "修正節日插畫裁切，加入搜尋及預覽",
+    "全屏和半屏各使用一條細拉條",
+    "半屏換月加入左右滑動動畫",
+    "合併當天與選中的日期標記",
+    "半屏日期標題固定",
+    "設定新增自動檢查更新"
+  ]
+}
