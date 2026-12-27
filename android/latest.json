@@ -1,11 +1,11 @@
 {
-  "version": "2.0.45.8",
-  "versionCode": 38,
+  "version": "2.0.45.9",
+  "versionCode": 39,
   "packageName": "com.yourname.calendar",
-  "apk": "Calendar_2.0.45.8.apk",
-  "sha256": "303417ef5c7927a2ed5b546aefb2646f3f72874186f1f236989229131e7c149a",
+  "apk": "Calendar_2.0.45.9.apk",
+  "sha256": "6c6af6bd31c1e5b9d48a9a685345cdfb1cfae3d70eaa8f3bdbcfd1197da5d602",
   "notes": [
-    "按圖一重調節日卡片的插畫位置、漸層與高度，還原禮物雪景",
-    "半屏換月改用單一滑動層，縮短起手距離，回彈期間可以再次拖動"
+    "半屏切到其他月份後保留未選日期狀態，點日期才顯示當天內容",
+    "日期差按實際選中的日期顯示今天、幾天前或幾天後"
   ]
 }
