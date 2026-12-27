@@ -1,12 +1,12 @@
 {
-  "version": "2.0.46.3",
-  "versionCode": 43,
+  "version": "2.0.46.4",
+  "versionCode": 44,
   "packageName": "com.yourname.calendar",
-  "apk": "Calendar_2.0.46.3.apk",
-  "sha256": "c852f2a82bff12d847de47101779fd7eaaf5571792a30311fd704741a9d1fa16",
+  "apk": "Calendar_2.0.46.4.apk",
+  "sha256": "f4f929b0095772542ffc7b344d2be9fc1dad1cf62f808abb86efd4d60ff24ac8",
   "notes": [
-    "新版頂部依確認圖排列：月份與日期摘要靠左，回到今天和查詢在第三行最左，日期差在右上新增鍵左邊",
-    "在設定內下載更新並顯示進度，核對 APK 完整性、版本和簽名後交由 Android 確認安裝",
-    "首次使用 App 內安裝時，由 Android 提示設定安裝權限"
+    "按確認圖收緊頂部：月份和日期摘要合併為一個區塊，縮短與按鈕列之間的留白",
+    "回到今天、查詢、新增及月／週／日／日程的位置照舊",
+    "未選日的月份仍顯示完整月份摘要，下方詳情留白"
   ]
 }
