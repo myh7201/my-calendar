@@ -1,12 +1,12 @@
 {
-  "version": "2.0.46.5",
-  "versionCode": 45,
+  "version": "2.0.46.6",
+  "versionCode": 46,
   "packageName": "com.yourname.calendar",
-  "apk": "Calendar_2.0.46.5.apk",
-  "sha256": "b1cb6ffd6e73b410e0d465744f2453bd18078256875434aa4dff0eeadb9ab067",
+  "apk": "Calendar_2.0.46.6.apk",
+  "sha256": "a915dea1640461fef7f2069e432c1e001f7bfe9ece9ce863dcfe77a5a9edacc1",
   "notes": [
-    "任務頁改為緊湊清單，按截止日分組並支援分類篩選",
-    "橙色表示逾期、藍色表示未到期、灰色表示未設期限，每項仍沿用自己的分類色",
-    "App 內更新加入備用下載路徑，分開顯示連線、下載及驗證進度"
+    "半屏月曆更新當日事件及任務排版，日期固定在拉條下方",
+    "節日插畫融入清單，「全日」與事件時間在右側對齊",
+    "當日任務按截止時間排列，保留分類色線與勾選框"
   ]
 }
