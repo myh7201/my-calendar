@@ -1,11 +1,12 @@
 {
-  "version": "2.0.46.14",
-  "versionCode": 54,
+  "version": "2.0.46.15",
+  "versionCode": 55,
   "packageName": "com.yourname.calendar",
-  "apk": "Calendar_2.0.46.14.apk",
-  "sha256": "226bce17fd673a75d4b02e9f23e6e7328b1a8b25d9fb18641888a9e7c3ee4c8c",
+  "apk": "Calendar_2.0.46.15.apk",
+  "sha256": "d95421673f8208a3ac7a217a99f534856d5ea6bdfdfe827902a438605fed9876",
   "notes": [
-    "半屏月曆任務：未完成排前，已完成排後",
-    "各組按截止時間由早到晚排列；同時間維持原有次序"
+    "任務列表截止時間垂直置中",
+    "右滑切換至已完成，左滑切換至待完成",
+    "記住上次套用的截止時間排序"
   ]
 }
