@@ -1,10 +1,11 @@
 {
-  "version": "2.0.46.11",
-  "versionCode": 51,
+  "version": "2.0.46.12",
+  "versionCode": 52,
   "packageName": "com.yourname.calendar",
-  "apk": "Calendar_2.0.46.11.apk",
-  "sha256": "9f90570f36dd962cae6a8b26b94987c2e29ca48f31cb6d192fd8fc6178d2d360",
+  "apk": "Calendar_2.0.46.12.apk",
+  "sha256": "875e5e37af17ff71175ba60155ea6202dc698801e6869886aa9c59d8d1aa9e09",
   "notes": [
-    "測試由 2.0.46.10 在 App 內下載及覆蓋安裝"
+    "半屏日曆採用較大、較暖色的聖誕插畫",
+    "調整事件時間欄，確保「全日」完整顯示並靠右對齊"
   ]
 }
