@@ -1,12 +1,10 @@
 {
-  "version": "2.0.46.7",
-  "versionCode": 47,
+  "version": "2.0.46.8",
+  "versionCode": 48,
   "packageName": "com.yourname.calendar",
-  "apk": "Calendar_2.0.46.7.apk",
-  "sha256": "3edf3a252dbfb8f5096c1ca760d83c74b8d9fe2cd0ba18c33a7d5f3cdc835b0c",
+  "apk": "Calendar_2.0.46.8.apk",
+  "sha256": "8bc11eeb0146869aac4f7c55a089b8f554a3598f6ae00435da14b007f7e50a87",
   "notes": [
-    "任務頁加入可收合分組和篩選，可按分類、截止時間及日期範圍查閱",
-    "手動日期欄統一自動補零、補斜線，月份輸入 13 會轉成 01",
-    "App 內更新加入連線狀態、逾時提示和手動下載入口"
+    "測試 App 內下載及覆蓋安裝"
   ]
 }
