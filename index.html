@@ -7,8 +7,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
   <title>日曆</title>
-  <link rel="stylesheet" href="./task-page.css?v=1">
-  <script src="./task-page.js?v=1"></script>
+  <link rel="stylesheet" href="./task-page.css?v=2">
+  <script src="./task-page.js?v=2"></script>
   <script src="./calendar-storage.js?v=45"></script>
   <script>
     (function(){
@@ -3593,13 +3593,16 @@ select{font-family:inherit}
     };
     el('taskReadX').onclick=el('taskReadClose').onclick=closeTaskDetails;
     el('taskReadEdit').onclick=()=>{closeTaskDetails();openTaskEditor(id);};
-    el('taskReadDelete').onclick=async()=>{
-      if(!(await confirmDelete('確定要刪除這項任務嗎？',{title:'刪除任務'})))return;
-      try{if(window.currentUser&&typeof window.deleteTaskFromCloud==='function')await window.deleteTaskFromCloud(id);
-        state.tasks=state.tasks.filter(t=>t.id!==id);saveTasks();closeTaskDetails();renderAll();showToast('任務已刪除');
-      }catch(err){showToast('刪除失敗，請稍後再試');}
-    };
+    el('taskReadDelete').onclick=()=>deleteTaskFromDetails(id);
     el('taskReadModal').classList.remove('hidden');if(typeof lucide!=='undefined')lucide.createIcons();el('taskReadX').focus({preventScroll:true});
+  }
+  async function deleteTaskFromDetails(id){
+    if(!(await confirmDelete('確定要刪除這項任務嗎？',{title:'刪除任務'})))return;
+    try{
+      if(window.currentUser&&typeof window.deleteTaskFromCloud==='function')await window.deleteTaskFromCloud(id);
+      state.tasks=state.tasks.filter(t=>t.id!==id);
+      saveTasks();closeTaskDetails();renderAll();showToast('任務已刪除');
+    }catch(err){showToast('刪除失敗，請稍後再試');}
   }
   let statDateDraft=null;
   function closeStatDate(){document.getElementById('statDateModal').classList.add('hidden');statDateDraft=null;}
@@ -3722,6 +3725,7 @@ select{font-family:inherit}
     detachWeekSwipe();detachAgendaScroll();
     if(state.view!=='schedule')agendaPosition=null;
     document.body.dataset.calendarView=state.view;
+    if(state.view!=='tasks')selectedDesktopTask='';
     updateTopHeaderVisibility();
     if(state.view==='my-stat-details'){document.getElementById('sidebar').classList.add('hidden');renderMyStatDetail();return}
     if(state.view==='my'){document.getElementById('sidebar').classList.add('hidden');renderMyView();return}

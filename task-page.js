@@ -205,8 +205,12 @@ const taskSortKey='calendar.taskDeadlineOrder';
 let taskFilters={...defaultTaskFilters},taskListDeadlineTimer;
 try{if(localStorage.getItem(taskSortKey)==='desc')taskFilters.order='desc';}catch{}
 const taskGroupStates=new Map();
+let selectedDesktopTask='';
+const taskDesktopMedia=()=>window.matchMedia('(min-width: 1024px)');
+
 function selectTaskTab(mode){
   if((state.taskViewMode==='past'?'past':'active')===mode)return;
+  selectedDesktopTask='';
   state.taskViewMode=mode;
   renderTasksView();
 }
@@ -261,10 +265,69 @@ function taskDeadlineMarkup(group,mode){
         <button type="button" class="task-workspace-detail" data-task-detail="${escapeHtml(String(task.id))}">
           <span class="task-workspace-copy"><span class="task-workspace-title">${title}</span>${meta}</span>
           ${deadline?`<span class="task-workspace-deadline">${deadline}</span>`:''}
+          <span class="task-desktop-cell">${tag||'—'}</span>
+          <span class="task-desktop-cell">${due?dateKey(due).replaceAll('-','/'):'—'}</span>
+          <span class="task-desktop-cell">${time||(due?'全日':'—')}</span>
         </button>
       </div>`;
     }).join('')}
   </details>`;
+}
+
+function taskDesktopSidebar(mode){
+  return `<aside class="task-desktop-sidebar" aria-label="任務分組與分類">
+    <h3>任務</h3>
+    <div class="task-desktop-sidebar-tabs" role="group" aria-label="完成狀態">
+      <button type="button" data-task-tab="active" aria-pressed="${mode==='active'}"><i data-lucide="square" aria-hidden="true"></i>待完成</button>
+      <button type="button" data-task-tab="past" aria-pressed="${mode==='past'}"><i data-lucide="check-square" aria-hidden="true"></i>已完成</button>
+    </div>
+    <h3>分類</h3>
+    <div class="task-desktop-categories" role="group" aria-label="篩選任務分類">
+      <button type="button" data-task-category="" aria-pressed="${!taskFilters.category}">全部分類</button>
+      ${state.categories.map(cat=>`<button type="button" data-task-category="${escapeHtml(cat.id)}" aria-pressed="${cat.id===taskFilters.category}"><span class="task-workspace-tag" style="--c:${safeCategoryColor(cat.color)}">${escapeHtml(cat.name)}</span></button>`).join('')}
+    </div>
+  </aside>`;
+}
+
+function updateTaskInspector(workspace,list,task){
+  const inspector=workspace.querySelector('.task-desktop-inspector');
+  selectedDesktopTask=task?String(task.id):'';
+  list.querySelectorAll('[data-task-detail]').forEach(button=>{
+    const selected=button.dataset.taskDetail===selectedDesktopTask;
+    button.closest('.task-workspace-row').classList.toggle('is-selected',selected);
+    button.setAttribute('aria-expanded',String(selected));
+    button.setAttribute('aria-controls',inspector.id);
+  });
+  workspace.classList.toggle('has-inspector',Boolean(task));
+  inspector.hidden=!task;
+  if(!task){inspector.replaceChildren();return;}
+  const category=state.categories.find(item=>item.id===task.category);
+  const due=getTaskCounterDate(task);
+  const counterModes=counterModesFor(task);
+  const info=getTaskCounterInfo(task);
+  inspector.innerHTML=`
+    <header><h3 id="taskInspectorHeading">任務詳情</h3><button type="button" data-task-inspector-close aria-label="關閉任務詳情"><i data-lucide="x" aria-hidden="true"></i></button></header>
+    <h4>${escapeHtml(task.text||'未命名任務')}</h4>
+    <dl>
+      <dt><i data-lucide="check-square" aria-hidden="true"></i>狀態</dt><dd><span class="task-inspector-status">${task.completed?'已完成':'待完成'}</span></dd>
+      <dt><i data-lucide="tag" aria-hidden="true"></i>分類</dt><dd>${category?`<span class="task-workspace-tag" style="--c:${safeCategoryColor(category.color)}">${escapeHtml(category.name)}</span>`:'—'}</dd>
+      <dt><i data-lucide="calendar" aria-hidden="true"></i>截止日期</dt><dd>${due?dateKey(due).replaceAll('-','/'):'—'}</dd>
+      <dt><i data-lucide="clock" aria-hidden="true"></i>時間</dt><dd>${due?(task.dueHasTime?formatTime(due):'全日'):'—'}</dd>
+      ${info&&counterModes.length?`<dt><i data-lucide="hourglass" aria-hidden="true"></i>事件計日</dt><dd>${counterModes.map(mode=>`<span>${mode==='up'?'正數':'倒數'} · ${counterValueText(info,mode)}</span>`).join('')}</dd>`:''}
+    </dl>
+    <footer>
+      <button type="button" class="task-inspector-delete" data-task-inspector-delete><i data-lucide="trash-2" aria-hidden="true"></i>刪除</button>
+      <button type="button" data-task-inspector-edit><i data-lucide="pencil" aria-hidden="true"></i>編輯</button>
+    </footer>`;
+  const dismiss=()=>{
+    const opener=[...list.querySelectorAll('[data-task-detail]')].find(button=>button.dataset.taskDetail===selectedDesktopTask);
+    updateTaskInspector(workspace,list,null);
+    opener?.focus({preventScroll:true});
+  };
+  inspector.querySelector('[data-task-inspector-close]').onclick=dismiss;
+  inspector.querySelector('[data-task-inspector-edit]').onclick=()=>openTaskEditor(task.id);
+  inspector.querySelector('[data-task-inspector-delete]').onclick=()=>deleteTaskFromDetails(task.id);
+  lucide.createIcons();
 }
 
 function mountTaskFilters(workspace,trigger){
@@ -358,17 +421,23 @@ function renderTasksView(keepScroll=false){
       return items.length?items.map(group=>taskDeadlineMarkup(group,tab)).join(''):`<p class="task-workspace-empty">${empty}</p>`;
     };
     const preview=taskDeadlineGroups(tasks,adjacent,taskFilters).groups;
+    const headings=`<div class="task-desktop-columns">
+      <span></span><span>任務名稱</span><span>分類</span>
+      <button type="button" data-task-column-sort aria-label="截止日期排序，目前${taskFilters.order==='asc'?'由早到晚':'由晚到早'}">截止日期 <span aria-hidden="true">${taskFilters.order==='asc'?'▲':'▼'}</span></button>
+      <span>時間</span>
+    </div>`;
     content=`<div class="task-workspace-pages"><div class="task-workspace-track">
-      <div class="task-workspace-list task-workspace-current">${page(groups,mode)}</div>
+      <div class="task-workspace-list task-workspace-current">${headings}${page(groups,mode)}</div>
       <div class="task-workspace-list task-workspace-adjacent ${mode==='active'?'is-previous':'is-next'}" inert aria-hidden="true">${page(preview,adjacent)}</div>
     </div></div>`;
   }
 
-  c.innerHTML=`<div class="task-workspace">
+  c.innerHTML=`<div class="task-workspace${mode==='add'?'':' task-workspace-browser'}">
+    ${mode==='add'?'':taskDesktopSidebar(mode)}
     <div class="task-workspace-bar">
       <div class="task-workspace-heading">
         <h2><i data-lucide="check-square" aria-hidden="true"></i>任務</h2>
-        <button id="newTaskTabBtn" type="button" aria-label="新增任務"><i data-lucide="plus" aria-hidden="true"></i></button>
+        <button id="newTaskTabBtn" type="button" aria-label="新增任務"><i data-lucide="plus" aria-hidden="true"></i><span class="task-desktop-cell">新增任務</span></button>
       </div>
       ${mode==='add'?'':`<div class="task-workspace-controls">
         <div class="task-workspace-tabs" role="group" aria-label="完成狀態">
@@ -378,7 +447,7 @@ function renderTasksView(keepScroll=false){
         <button id="openTaskFilterBtn" type="button" class="task-filter-trigger" aria-haspopup="dialog" data-active="${Boolean(taskFilters.category||taskFilters.start||taskFilters.end||taskFilters.order==='desc')}"><i data-lucide="sliders-horizontal" aria-hidden="true"></i>篩選</button>
       </div>`}
     </div>${content}
-    ${mode==='add'?'':`<dialog id="taskFilterDialog" aria-labelledby="taskFilterTitle">
+    ${mode==='add'?'':`<aside id="desktopTaskInspector" class="task-desktop-inspector" aria-labelledby="taskInspectorHeading" hidden></aside><dialog id="taskFilterDialog" aria-labelledby="taskFilterTitle">
       <form class="task-filter-form">
         <div class="task-filter-handle" aria-hidden="true"></div>
         <header><h3 id="taskFilterTitle">篩選</h3><button type="button" data-task-filter-close aria-label="關閉篩選"><i data-lucide="x" aria-hidden="true"></i></button></header>
@@ -402,7 +471,7 @@ function renderTasksView(keepScroll=false){
   lucide.createIcons();
   c.querySelectorAll('[data-task-tab]').forEach(btn=>btn.addEventListener('click',()=>selectTaskTab(btn.dataset.taskTab)));
   document.getElementById('newTaskTabBtn').onclick=()=>{
-    if(mode!=='add'){state.taskViewMode='add';renderTasksView();}
+    if(mode!=='add'){selectedDesktopTask='';state.taskViewMode='add';renderTasksView();}
     document.getElementById('taskInput')?.focus();
   };
   if(mode==='add'){
@@ -428,12 +497,13 @@ function renderTasksView(keepScroll=false){
     return;
   }
 
+  const workspace=c.querySelector('.task-workspace');
   const list=c.querySelector('.task-workspace-current');
   list.scrollTop=previousScroll;
   const viewport=c.querySelector('.task-workspace-pages');
   bindHorizontalPageDrag(viewport,viewport.firstElementChild,{
     movingClass:'is-moving-tasks',
-    canDrag:()=>state.view==='tasks'&&state.taskViewMode!=='add',
+    canDrag:()=>state.view==='tasks'&&state.taskViewMode!=='add'&&!taskDesktopMedia().matches,
     allowDirection:direction=>direction===(mode==='active'?-1:1),
     commit:direction=>selectTaskTab(direction<0?'past':'active')
   });
@@ -442,10 +512,34 @@ function renderTasksView(keepScroll=false){
     group.ontoggle=()=>{if(group.isConnected)taskGroupStates.set(group.dataset.taskGroup,group.open);};
   });
   const findTask=id=>state.tasks.find(task=>String(task.id)===id);
+  const visibleTask=groups.flatMap(group=>group.items).find(({task})=>String(task.id)===selectedDesktopTask)?.task;
+  if(visibleTask)updateTaskInspector(workspace,list,visibleTask);
+  else selectedDesktopTask='';
+  workspace.querySelectorAll('[data-task-category]').forEach(button=>button.onclick=()=>{
+    taskFilters.category=button.dataset.taskCategory;
+    renderTasksView();
+    workspaceFocus('[data-task-category][aria-pressed="true"]');
+  });
+  list.querySelector('[data-task-column-sort]').onclick=()=>{
+    taskFilters.order=taskFilters.order==='asc'?'desc':'asc';
+    try{localStorage.setItem(taskSortKey,taskFilters.order);}catch{}
+    renderTasksView(true);
+    workspaceFocus('[data-task-column-sort]');
+  };
+  function workspaceFocus(selector){c.querySelector(selector)?.focus({preventScroll:true});}
   list.querySelectorAll('[data-task-detail]').forEach(button=>button.onclick=()=>{
     const task=findTask(button.dataset.taskDetail);
-    if(task)openTaskDetails(task.id);
+    if(!task)return;
+    if(taskDesktopMedia().matches)updateTaskInspector(workspace,list,task);
+    else openTaskDetails(task.id);
   });
+  workspace.onkeydown=event=>{
+    if(event.key==='Escape'&&selectedDesktopTask&&taskDesktopMedia().matches&&!event.target.closest('dialog')){
+      const opener=[...list.querySelectorAll('[data-task-detail]')].find(button=>button.dataset.taskDetail===selectedDesktopTask);
+      updateTaskInspector(workspace,list,null);
+      opener?.focus({preventScroll:true});
+    }
+  };
   list.querySelectorAll('[data-task-toggle]').forEach(button=>button.onclick=()=>{
     const task=findTask(button.dataset.taskToggle);
     if(!task)return;
