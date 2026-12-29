@@ -1,12 +1,12 @@
 {
-  "version": "2.0.46.6",
-  "versionCode": 46,
+  "version": "2.0.46.7",
+  "versionCode": 47,
   "packageName": "com.yourname.calendar",
-  "apk": "Calendar_2.0.46.6.apk",
-  "sha256": "a915dea1640461fef7f2069e432c1e001f7bfe9ece9ce863dcfe77a5a9edacc1",
+  "apk": "Calendar_2.0.46.7.apk",
+  "sha256": "3edf3a252dbfb8f5096c1ca760d83c74b8d9fe2cd0ba18c33a7d5f3cdc835b0c",
   "notes": [
-    "半屏月曆更新當日事件及任務排版，日期固定在拉條下方",
-    "節日插畫融入清單，「全日」與事件時間在右側對齊",
-    "當日任務按截止時間排列，保留分類色線與勾選框"
+    "任務頁加入可收合分組和篩選，可按分類、截止時間及日期範圍查閱",
+    "手動日期欄統一自動補零、補斜線，月份輸入 13 會轉成 01",
+    "App 內更新加入連線狀態、逾時提示和手動下載入口"
   ]
 }
