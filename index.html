@@ -7,6 +7,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
   <title>日曆</title>
+  <link rel="stylesheet" href="./task-page.css?v=1">
+  <script src="./task-page.js?v=1"></script>
   <script src="./calendar-storage.js?v=45"></script>
   <script>
     (function(){
@@ -1448,14 +1450,14 @@ select{font-family:inherit}
   }
   function autoFormatDateInput(el,inputType){formatDateTimeInput(el,'date',inputType);}
   function autoFormatTimeInput(el,inputType){formatDateTimeInput(el,'time',inputType);}
-  function bindAutoDateTimeInput(el,type,which){
+  function bindAutoDateTimeInput(el,type,which,format=inputType=>formatDateTimeInput(el,type,inputType)){
     if(!el || el.dataset.formatBound)return;
     el.dataset.formatBound='1';
     let composing=false,pendingType='';
     const sync=()=>{if(which)syncSplitDateTime(which);};
     el.addEventListener('compositionstart',()=>{composing=true;});
     el.addEventListener('compositionend',()=>{
-      composing=false;pendingType='';formatDateTimeInput(el,type);sync();
+      composing=false;pendingType='';format('insertText');sync();
     });
     el.addEventListener('beforeinput',e=>{pendingType=e.inputType||'';});
     el.addEventListener('keydown',e=>{
@@ -1467,11 +1469,11 @@ select{font-family:inherit}
       const inputType=e.inputType||pendingType;
       pendingType='';
       if(composing || e.isComposing)return;
-      formatDateTimeInput(el,type,inputType);sync();
+      format(inputType);sync();
     });
     el.addEventListener('blur',()=>{
       if(composing)return;
-      pendingType='';formatDateTimeInput(el,type,'blur');sync();
+      pendingType='';format('blur');sync();
     });
   }
   function clearSplitDateTimes(){setSplitDateTime('start',null);setSplitDateTime('end',null);}
@@ -1873,7 +1875,7 @@ select{font-family:inherit}
     // ---- 觸控 ----
     container.addEventListener('touchstart', function(e){
       if(e.touches.length !== 1){ cancel(); return; }
-      if(isInScrollableX(e.target)){ tracking=false; return; }
+      if(e.target.closest('.task-workspace')||isInScrollableX(e.target)){ tracking=false; return; }
       const t = e.touches[0];
       begin(t.clientX, t.clientY);
     }, {passive:true});
@@ -1891,7 +1893,7 @@ select{font-family:inherit}
     container.addEventListener('mousedown', function(e){
       if(e.button !== 0) return;
       if(e.target.closest('input,textarea,select,button,a,label,[contenteditable="true"]')) return;
-      if(isInScrollableX(e.target)) return;   // 週檢視的橫向滾動容器自行處理
+      if(e.target.closest('.task-workspace')||isInScrollableX(e.target)) return;   // 週檢視的橫向滾動容器自行處理
       mouseDown = true;
       begin(e.clientX, e.clientY);
     });
@@ -3558,17 +3560,6 @@ select{font-family:inherit}
     document.querySelectorAll('.my-cat-del-btn').forEach(btn=>btn.addEventListener('click',()=>deleteCategory(btn.dataset.cat)));
   }
 
-  function readTaskEditValues(text,rawDate,time,category){
-    text=text.trim();rawDate=rawDate.trim();time=time.trim();
-    if(!text)throw new Error('請輸入任務名稱');
-    const m=rawDate.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
-    if(!m)throw new Error('截止日期格式請使用 YYYY/MM/DD');
-    const y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]),check=new Date(y,mo-1,d);
-    if(check.getFullYear()!==y||check.getMonth()!==mo-1||check.getDate()!==d)throw new Error('請輸入有效的截止日期');
-    if(time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw new Error('截止時間格式請使用 HH:MM（24小時制）');
-    const due=new Date(y,mo-1,d,...(time?time.split(':').map(Number):[23,59]),0,0);
-    return {text,dueAt:due.toISOString(),dueHasTime:!!time,category};
-  }
   function mountTaskCounterControl(container,initialModes=[]){
     let modes=counterModesFor({counterModes:initialModes});
     container.innerHTML=`<button type="button" class="counter-editor-row task-counter-editor w-full flex items-center justify-between gap-3 p-3 text-sm rounded-xl border border-ink-200 dark:border-ink-700 text-left"><span class="counter-editor-label"><i data-lucide="hourglass" aria-hidden="true"></i><span>事件計日</span></span><span class="counter-editor-value"><span data-task-counter-summary></span><i data-lucide="chevron-right" aria-hidden="true"></i></span></button>`;
@@ -3666,7 +3657,7 @@ select{font-family:inherit}
     field('taskEditCategory').innerHTML=cats.map(c=>`<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
     field('taskEditCategory').value=task.category||cats[0]?.id||'';
     field('taskEditError').hidden=true;
-    bindAutoDateTimeInput(field('taskEditDate'),'date');
+    if(!field('taskEditDate').dataset.formatBound)bindTaskDateInput(field('taskEditDate'));
     bindAutoDateTimeInput(field('taskEditTime'),'time');
     field('closeTaskEditBtn').onclick=field('cancelTaskEditBtn').onclick=closeTaskEditor;
     field('taskEditForm').onsubmit=e=>{
@@ -3694,92 +3685,6 @@ select{font-family:inherit}
         e.preventDefault();openTaskDetails(row.dataset[idKey]);
       });
     });
-  }
-  function renderTasksView(){
-    const c=document.getElementById('calendarViewContainer'),tasks=state.tasks||[];
-    const completedCount=tasks.filter(t=>t.completed).length,totalCount=tasks.length,progress=totalCount?Math.round(completedCount/totalCount*100):0;
-    const catOptions=state.categories.map(cat=>`<option value="${escapeHtml(cat.id)}">${escapeHtml(cat.name)}</option>`).join('');
-    const todayKey=(()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`})();
-    const taskDateKey=(task)=>{if(!task||!task.dueAt)return '';const d=new Date(task.dueAt);if(isNaN(d.getTime()))return '';return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
-    const pastCompleted=tasks.filter(t=>t.completed&&taskDateKey(t)&&taskDateKey(t)<todayKey);
-    const mode=state.taskViewMode==='past'?'past':(state.taskViewMode==='add'?'add':'active');
-    const visibleTasks=mode==='past'?pastCompleted:tasks.filter(t=>!(t.completed&&taskDateKey(t)&&taskDateKey(t)<todayKey));
-    const sorted=visibleTasks.slice().sort((a,b)=>a.completed===b.completed?((a.dueAt&&b.dueAt)?new Date(a.dueAt)-new Date(b.dueAt):(a.dueAt?-1:b.dueAt?1:(a.createdAt||0)-(b.createdAt||0))):(a.completed?1:-1));
-    const sectionTitle=mode==='past'?'已過去任務':mode==='add'?'新增任務':'任務清單';
-
-    const tab=(id,label,active)=>`<button type="button" data-task-tab="${id}" class="px-4 py-2 rounded-xl text-sm font-semibold transition ${active?'bg-brand-500 text-white shadow-sm':'text-ink-500 hover:bg-ink-100 dark:hover:bg-ink-800'}">${label}${id==='past'&&pastCompleted.length?` <span class="ml-1 text-[10px] opacity-80">(${pastCompleted.length})</span>`:''}</button>`;
-
-    let content='';
-    if(mode==='add'){
-      content=`<div class="flex-1 overflow-y-auto p-5 bg-white/30 dark:bg-ink-900/30">
-        <div class="max-w-3xl mx-auto rounded-2xl bg-white dark:bg-ink-900 border border-ink-100 dark:border-ink-800 shadow-sm p-5">
-          <div class="flex items-center justify-between mb-5">
-            <div><h3 class="text-lg font-extrabold">新增任務</h3><p class="text-xs text-ink-400 mt-1">設定任務內容、截止日期、時間與分類。</p></div>
-            <button id="closeTaskAddTabBtn" type="button" class="w-9 h-9 rounded-xl border border-ink-200 dark:border-ink-700 text-ink-500 flex items-center justify-center hover:bg-ink-100 dark:hover:bg-ink-800" aria-label="返回任務清單"><i data-lucide="x" class="w-5 h-5"></i></button>
-          </div>
-          <div class="space-y-4">
-            <div><label class="block text-[11px] font-bold text-ink-400 mb-1.5">任務名稱</label><input type="text" id="taskInput" placeholder="例如：完成數學作業" class="w-full px-4 py-3 text-sm rounded-xl border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-950 focus:outline-none focus:ring-2 focus:ring-brand-300"></div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div><label class="block text-[11px] font-bold text-ink-400 mb-1.5">截止日期</label><input type="text" id="taskDueDate" inputmode="text" autocomplete="off" placeholder="YYYY/MM/DD" maxlength="10" class="w-full px-3 py-3 text-sm rounded-xl border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-950" aria-label="截止日期（YYYY/MM/DD）"></div>
-              <div><label class="block text-[11px] font-bold text-ink-400 mb-1.5">截止時間（可選）</label><input type="text" id="taskDueTime" inputmode="text" autocomplete="off" placeholder="HH:MM" maxlength="5" class="w-full px-3 py-3 text-sm rounded-xl border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-950" aria-label="截止時間（HH:MM）"></div>
-              <div><label class="block text-[11px] font-bold text-ink-400 mb-1.5">分類</label><select id="taskCategory" class="w-full px-3 py-3 text-sm rounded-xl border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-950">${catOptions}</select></div>
-            </div>
-            <div id="taskAddCounterControl"></div>
-            <div class="rounded-xl bg-ink-50 dark:bg-ink-800/60 p-3 text-xs text-ink-500">截止日期會同步顯示在月、週、日及日程檢視。完成後日曆上的任務會變灰並加刪除線；完成且日期已過的任務會自動移到「已過去任務」。</div>
-            <div class="flex justify-end gap-2 pt-2"><button id="cancelTaskAddBtn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-ink-500 hover:bg-ink-100 dark:hover:bg-ink-800">取消</button><button id="addTaskBtn" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-tr from-brand-600 to-fuchsia-500 text-white text-sm font-semibold shadow-sm">新增任務</button></div>
-          </div>
-        </div>
-      </div>`;
-    }else{
-      content=`<div class="flex-1 overflow-y-auto p-5 space-y-2 bg-white/30 dark:bg-ink-900/30">${sorted.length===0?`<div class="text-center py-20 text-ink-400"><i data-lucide="${mode==='past'?'archive':'clipboard-list'}" class="w-16 h-16 mx-auto mb-4 opacity-30"></i><p class="text-sm font-medium">${mode==='past'?'目前沒有已過去的已完成任務':'還沒有任務'}</p><p class="text-xs mt-1">${mode==='past'?'已完成且截止日期已經過去的任務會自動出現在這裡。':'按右上角「＋」新增第一個任務。'}</p></div>`:sorted.map(task=>{const cat=getCat(task.category);const due=task.dueAt?new Date(task.dueAt):null;const dueText=due&&!isNaN(due)?`截止：${due.getFullYear()}/${String(due.getMonth()+1).padStart(2,'0')}/${String(due.getDate()).padStart(2,'0')}${task.dueHasTime?' '+formatTime(due):'（全天）'}`:'未設定截止日期';return `<div data-task-id="${task.id}" class="task-edit-row group flex items-start gap-3 p-3.5 rounded-xl bg-white dark:bg-ink-900 border border-ink-100 dark:border-ink-800 shadow-sm ${task.completed?'opacity-75':''}"><button class="toggle-task-btn shrink-0 mt-0.5 w-5 h-5 rounded-md border-2 flex items-center justify-center ${task.completed?'bg-brand-500 border-brand-500':'border-ink-300 dark:border-ink-600'}" data-id="${task.id}" aria-label="${task.completed?'標記為未完成':'標記為已完成'}">${task.completed?'<i data-lucide="check" class="w-3 h-3 text-white"></i>':''}</button><div class="flex-1 min-w-0"><p class="text-sm font-medium break-words ${task.completed?'line-through text-ink-400':'text-ink-800 dark:text-ink-100'}">${escapeHtml(task.text)}</p><div class="flex flex-wrap items-center gap-2 mt-1.5"><span class="text-[10px] px-2 py-0.5 rounded-full cat-chip border" style="--c:${cat.color}">${escapeHtml(cat.name)}</span><span class="text-[10px] text-ink-400">${dueText}</span></div></div><button class="delete-task-btn shrink-0 p-1.5 text-ink-300 hover:text-rose-500" data-id="${task.id}" aria-label="刪除任務"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></div>`}).join('')}</div>`;
-    }
-
-    c.innerHTML=`<div class="h-full flex flex-col anim-in">
-      <div class="p-5 border-b border-ink-200/70 dark:border-ink-800/70 bg-white/60 dark:bg-ink-900/60">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <h2 class="text-xl font-extrabold tracking-tight flex items-center space-x-2"><i data-lucide="check-square" class="w-6 h-6 text-brand-500"></i><span>任務</span></h2>
-          <div class="flex items-center gap-2"><span class="text-xs text-ink-400">${completedCount} / ${totalCount} 已完成</span><button id="newTaskTabBtn" type="button" class="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-600 to-fuchsia-500 text-white flex items-center justify-center shadow-sm hover:opacity-90 transition" aria-label="新增任務"><i data-lucide="plus" class="w-5 h-5"></i></button></div>
-        </div>
-        <div class="flex items-center gap-1 mt-4 border-b border-ink-200 dark:border-ink-800 pb-1">
-          ${tab('active','任務清單',mode==='active')}${tab('past','已過去任務',mode==='past')}${tab('add','新增任務',mode==='add')}
-        </div>
-        <div class="w-full bg-ink-200 dark:bg-ink-700 rounded-full h-2 mt-3"><div class="bg-gradient-to-r from-brand-500 to-fuchsia-500 h-2 rounded-full" style="width:${progress}%"></div></div>
-      </div>${content}</div>`;
-
-    lucide.createIcons();
-
-    document.querySelectorAll('[data-task-tab]').forEach(btn=>btn.addEventListener('click',()=>{
-      state.taskViewMode=btn.dataset.taskTab;
-      renderTasksView();
-    }));
-    document.getElementById('newTaskTabBtn')?.addEventListener('click',()=>{state.taskViewMode='add';renderTasksView();setTimeout(()=>document.getElementById('taskInput')?.focus(),0);});
-    document.getElementById('closeTaskAddTabBtn')?.addEventListener('click',()=>{state.taskViewMode='active';renderTasksView();});
-    document.getElementById('cancelTaskAddBtn')?.addEventListener('click',()=>{state.taskViewMode='active';renderTasksView();});
-
-    if(mode==='add'){
-      const readModes=mountTaskCounterControl(document.getElementById('taskAddCounterControl'));
-      const addTask=()=>{
-        const value=id=>document.getElementById(id).value;
-        const text=value('taskInput'),date=value('taskDueDate');
-        if(!text.trim())return;
-        if(!date.trim()){showToast('請輸入任務截止日期（YYYY/MM/DD）');return;}
-        let fields;
-        try{fields=readTaskEditValues(text,date,value('taskDueTime'),value('taskCategory')||state.categories[0]?.id);}
-        catch(error){showToast(error.message);return;}
-        const createdAt=Date.now();
-        state.tasks.push({id:`task_${createdAt}`,...fields,completed:false,createdAt,counterModes:readModes()});
-        saveTasks();
-        state.taskViewMode='active';
-        renderAll();
-      };
-      document.getElementById('addTaskBtn').addEventListener('click',addTask);
-      document.getElementById('taskInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229)addTask()});
-    }
-    bindAutoDateTimeInput(document.getElementById('taskDueDate'),'date');
-    bindAutoDateTimeInput(document.getElementById('taskDueTime'),'time');
-    bindTaskEditRows(c,'.task-edit-row','taskId');
-    document.querySelectorAll('.toggle-task-btn').forEach(btn=>btn.addEventListener('click',()=>{const task=state.tasks.find(t=>t.id===btn.dataset.id);if(!task)return;task.completed=!task.completed;task.completedAt=task.completed?Date.now():null;saveTasks();renderTasksView();renderAll()}));
-    document.querySelectorAll('.delete-task-btn').forEach(btn=>btn.addEventListener('click',async()=>{const id=btn.dataset.id;if(window.currentUser&&typeof window.deleteTaskFromCloud==='function'){try{await window.deleteTaskFromCloud(id)}catch(e){}}state.tasks=state.tasks.filter(t=>t.id!==id);saveTasks();renderTasksView();renderAll() }));
   }
   function noteCharacterCount(value){
     const text=String(value||'').normalize('NFC');
