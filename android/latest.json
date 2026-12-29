@@ -1,11 +1,10 @@
 {
-  "version": "2.0.46.10",
-  "versionCode": 50,
+  "version": "2.0.46.11",
+  "versionCode": 51,
   "packageName": "com.yourname.calendar",
-  "apk": "Calendar_2.0.46.10.apk",
-  "sha256": "e37db0be87dbcd7438bfd2a9c1f2c643721a7bc9bcd28d36fc97197892d30bde",
+  "apk": "Calendar_2.0.46.11.apk",
+  "sha256": "9f90570f36dd962cae6a8b26b94987c2e29ca48f31cb6d192fd8fc6178d2d360",
   "notes": [
-    "修正 Android 下載模組接駁",
-    "測試由 2.0.46.9 在 App 內下載及覆蓋安裝"
+    "測試由 2.0.46.10 在 App 內下載及覆蓋安裝"
   ]
 }
