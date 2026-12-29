@@ -1,12 +1,11 @@
 {
-  "version": "2.0.46.15",
-  "versionCode": 55,
+  "version": "2.0.46.16",
+  "versionCode": 56,
   "packageName": "com.yourname.calendar",
-  "apk": "Calendar_2.0.46.15.apk",
-  "sha256": "d95421673f8208a3ac7a217a99f534856d5ea6bdfdfe827902a438605fed9876",
+  "apk": "Calendar_2.0.46.16.apk",
+  "sha256": "5eb71eb50de61adc433944356de462c3e1b618a9cb08baa8694e03cb0a5befb3",
   "notes": [
-    "任務列表截止時間垂直置中",
-    "右滑切換至已完成，左滑切換至待完成",
-    "記住上次套用的截止時間排序"
+    "半屏月曆的 53 款節日及節氣插畫改用全幅背景",
+    "任務分頁使用與半屏月曆相同的跟手滑動及回彈"
   ]
 }
