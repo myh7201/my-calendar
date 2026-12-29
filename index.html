@@ -9,6 +9,8 @@
   <title>日曆</title>
   <link rel="stylesheet" href="./task-page.css?v=2">
   <script src="./task-page.js?v=2"></script>
+  <link rel="stylesheet" href="./desktop-month.css?v=1">
+  <script src="./desktop-month.js?v=1"></script>
   <script src="./calendar-storage.js?v=45"></script>
   <script>
     (function(){
@@ -2304,6 +2306,7 @@ select{font-family:inherit}
     return {date:isCurrent?new Date(today):target,selected:isCurrent};
   }
   function navigateMonth(delta,animationDir){
+    desktopMonthOpenDate='';
     const next=navigateMonthSelection(state.currentDate,delta);
     state.currentDate=next.date;state.monthDateSelected=next.selected;state.miniDate=new Date(next.date);
     closeDayDetail();updateHeaderInfo();renderMiniCalendar();renderStats();renderMainView(animationDir);
@@ -2324,8 +2327,13 @@ select{font-family:inherit}
 
   const events=getOccurrencesInRange(rangeStart,rangeEnd);
   const today=new Date();
+  const desktop=desktopMonthLayout();
+  if(!desktop||desktopMonthOpenDate!==dateKey(state.currentDate))desktopMonthOpenDate='';
+  const paneOpen=Boolean(desktopMonthOpenDate);
+  let paneItems=[];
 
   let html=`
+    ${paneOpen?'<div class="desktop-month-layout">':''}
     <div class="swipe-container h-full" id="monthSwipeContainer">
       <div class="month-view-wrapper h-full flex flex-col">
 
@@ -2373,6 +2381,9 @@ select{font-family:inherit}
       return st<=de&&(et>ds||(st.getTime()===et.getTime()&&st>=ds));
     });
 
+    const dayKey=dateKey(item.date);
+    if(dayKey===desktopMonthOpenDate)paneItems=dayEvents;
+    const overflow=desktop?desktopMonthOverflow(dayEvents,3):Math.max(0,dayEvents.length-3);
     const sub=getDaySubText(item.date);
     const isRedDate=isRedCalendarDate(item.date);
 
@@ -2416,7 +2427,7 @@ select{font-family:inherit}
 
     html+=`
       <div class="month-cell p-1 flex flex-col transition cursor-pointer overflow-y-auto cell-day"
-           data-date="${dateKey(item.date)}">
+           data-date="${dayKey}" ${desktop?`tabindex="0" aria-label="${dayKey}"`:''}>
 
         <div class="flex flex-col items-center mb-0.5">
 
@@ -2438,7 +2449,8 @@ select{font-family:inherit}
 
         </div>
 
-        <div class="flex-1 overflow-hidden space-y-0.5">
+        <div class="flex-1 overflow-hidden ${desktop&&overflow?'desktop-month-cell-items':'space-y-0.5'}">
+          ${desktop&&overflow?'<div class="desktop-month-cell-entries space-y-0.5">':''}
 
           ${dayEvents.slice(0,3).map(evt=>{
             const cat=getCat(evt.category);
@@ -2465,12 +2477,10 @@ select{font-family:inherit}
             `;
           }).join('')}
 
-          ${dayEvents.length>3
-            ? `<div class="text-[9px] text-ink-400 font-semibold px-1">
-                 +${dayEvents.length-3}
-               </div>`
-            : ''
-          }
+          ${desktop&&overflow?'</div>':''}
+          ${overflow?(desktop
+            ? `<button type="button" class="desktop-month-more" aria-label="查看 ${dayKey} 另外 ${overflow} 項">+${overflow}</button>`
+            : `<div class="text-[9px] text-ink-400 font-semibold px-1">+${overflow}</div>`):''}
 
         </div>
 
@@ -2482,9 +2492,11 @@ select{font-family:inherit}
         </div>
       </div>
     </div>
+    ${paneOpen?'<aside class="desktop-day-pane" aria-labelledby="desktopDayTitle"></aside></div>':''}
   `;
 
   c.innerHTML=html;
+  if(paneOpen)mountDesktopDayPane(c,paneItems);
 }
   /* ===== 週檢視：手機橫向滾動 + 合理欄寬 ===== */
   let mobileWeekPosition=null;
@@ -3726,6 +3738,7 @@ select{font-family:inherit}
     if(state.view!=='schedule')agendaPosition=null;
     document.body.dataset.calendarView=state.view;
     if(state.view!=='tasks')selectedDesktopTask='';
+    if(state.view!=='month')desktopMonthOpenDate='';
     updateTopHeaderVisibility();
     if(state.view==='my-stat-details'){document.getElementById('sidebar').classList.add('hidden');renderMyStatDetail();return}
     if(state.view==='my'){document.getElementById('sidebar').classList.add('hidden');renderMyView();return}
@@ -3950,6 +3963,12 @@ select{font-family:inherit}
         const clickedDate = parseDateKey(cell.dataset.date);
         if(isNaN(clickedDate.getTime())) return;
 
+        if(desktopMonthLayout()){
+          e.preventDefault();e.stopImmediatePropagation();
+          selectDesktopMonthDate(cell.dataset.date);
+          return;
+        }
+
         // 完全攔截月曆格內後續的事件點擊處理，避免直接打開事件欄。
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -3963,6 +3982,16 @@ select{font-family:inherit}
 
         openDayDetail(cell.dataset.date);
       }, true);
+      monthClickRoot.addEventListener('keydown',e=>{
+        if(state.view!=='month'||!desktopMonthLayout())return;
+        if(e.key==='Escape'&&!e.defaultPrevented&&desktopMonthOpenDate&&
+          e.target.closest('.desktop-day-pane,.cell-day')){
+          e.preventDefault();closeDesktopDayPane();return;
+        }
+        if((e.key==='Enter'||e.key===' ')&&e.target.matches('.cell-day')){
+          e.preventDefault();selectDesktopMonthDate(e.target.dataset.date);
+        }
+      });
     }
 
     document.querySelectorAll('.cell-day').forEach(cell=>{
@@ -4411,7 +4440,7 @@ select{font-family:inherit}
     let desktopLayout=window.innerWidth>=1024,compactWeekLayout=window.innerWidth<768;
     window.addEventListener('resize', () => {
       updateTopHeaderVisibility();const next=window.innerWidth>=1024;
-      if(next!==desktopLayout){desktopLayout=next;if(state.view==='day'||state.view==='schedule')renderMainView();}
+      if(next!==desktopLayout){desktopLayout=next;if(state.view==='day'||state.view==='schedule'||state.view==='month')renderMainView();}
       const compact=window.innerWidth<768;if(compact!==compactWeekLayout){compactWeekLayout=compact;if(!compact){renderMiniCalendar();renderStats();}if(state.view==='week')renderMainView();}
     });
 
@@ -4425,6 +4454,7 @@ select{font-family:inherit}
     try{
     if(window.closeDeleteConfirmation)window.closeDeleteConfirmation(false);
     closeDayDetail();
+    desktopMonthOpenDate='';
     ['noteModal','noteReaderModal','eventModal','viewEventModal','taskReadModal','taskEditDialog','categoryModal','icsModal','dataModal','dayDrawerOverlay'].forEach(id=>{
       const el=document.getElementById(id);if(el){el.classList.add('hidden');el.classList.remove('open');}
     });

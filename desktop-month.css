@@ -1,0 +1,115 @@
+.desktop-month-cell-items { display: flex; flex-direction: column; gap: 2px; }
+.desktop-month-cell-entries { min-height: 0; overflow: hidden; }
+.desktop-month-more {
+  display: block;
+  flex: none;
+  width: fit-content;
+  padding: 0 4px;
+  border-radius: 3px;
+  color: #64748b;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: start;
+}
+.dark .desktop-month-more { color: #b4bed0; }
+.desktop-month-more:hover { background: #818cf826; color: #4338ca; }
+.dark .desktop-month-more:hover { color: #c7d2fe; }
+.cell-day:focus-visible, .desktop-month-more:focus-visible { outline: 2px solid #818cf8; outline-offset: -2px; }
+
+.desktop-month-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(260px, 23vw, 365px);
+  height: 100%;
+}
+.desktop-month-layout > #monthSwipeContainer { min-width: 0; }
+.desktop-day-pane {
+  --day-paper: #fff;
+  --day-ink: #202536;
+  --day-muted: #667085;
+  --day-rule: #e6e8ee;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-inline-start: 1px solid var(--day-rule);
+  color: var(--day-ink);
+  background: var(--day-paper);
+}
+.dark .desktop-day-pane {
+  --day-paper: #171a24;
+  --day-ink: #eef0f7;
+  --day-muted: #a9b4c7;
+  --day-rule: #383e4e;
+}
+.desktop-day-pane header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 54px;
+  flex: none;
+  padding: 8px 14px 8px 16px;
+  border-bottom: 1px solid var(--day-rule);
+}
+.desktop-day-pane h2 { font-size: 17px; font-weight: 600; }
+.desktop-day-pane header button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 5px;
+  color: var(--day-muted);
+}
+.desktop-day-pane header svg { width: 17px; height: 17px; }
+.desktop-day-scroll { min-height: 0; overflow-y: auto; padding: 12px 16px 24px; }
+.desktop-day-scroll h3 { margin: 4px 0 8px; font-size: 14px; font-weight: 600; }
+.desktop-day-scroll section + section { margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--day-rule); }
+.desktop-day-row, .desktop-day-task {
+  --day-color: #6366f1;
+  width: 100%;
+  min-height: 44px;
+  text-align: start;
+  display: grid;
+  gap: 7px;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  position: relative;
+  padding: 8px 7px 8px 12px;
+  margin-bottom: 4px;
+  isolation: isolate;
+}
+.desktop-day-row::before, .desktop-day-task::before {
+  content: '';
+  position: absolute;
+  inset: 9px auto 9px 1px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--day-color);
+}
+.desktop-day-row.illustrated {
+  min-height: 76px;
+  border-radius: 8px;
+  overflow: hidden;
+  padding-inline: 14px 9px;
+  background: color-mix(in srgb, var(--day-color) 7%, var(--day-paper));
+}
+.desktop-day-row.illustrated::before { inset-inline-start: 5px; }
+.desktop-day-row.lunar { margin-bottom: 14px; }
+.desktop-day-art { z-index: -1; position: absolute; inset: 0; overflow: hidden; }
+.desktop-day-art img { width: 100%; height: 100%; object-fit: cover; object-position: center; }
+.desktop-day-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg,var(--day-paper),color-mix(in srgb,var(--day-paper) 76%,transparent) 32%,transparent 62%,color-mix(in srgb,var(--day-paper) 72%,transparent));
+}
+.dark .desktop-day-art { opacity: .42; }
+.desktop-day-copy strong { display: block; font-size: 14px; font-weight: 550; overflow-wrap: anywhere; }
+.desktop-day-copy small { display: block; font-size: 11px; color: var(--day-muted); overflow-wrap: anywhere; }
+.desktop-day-time { color: var(--day-muted); white-space: nowrap; font-size: 11px; font-variant-numeric: tabular-nums; }
+.desktop-day-task { grid-template-columns: auto minmax(0, 1fr) auto; border-bottom: 1px solid var(--day-rule); }
+.desktop-day-task input { width: 15px; height: 15px; accent-color: var(--day-color); }
+.desktop-day-task button { overflow-wrap: anywhere; text-align: start; font-size: 13px; min-height: 28px; }
+.desktop-day-task.is-done button { color: var(--day-muted); text-decoration: line-through; }
+.desktop-day-row:hover:not(.lunar), .desktop-day-pane header button:hover { box-shadow: inset 0 0 0 1px var(--day-rule); }
+.desktop-day-empty { font-size: 13px; color: var(--day-muted); padding: 6px 0; }
