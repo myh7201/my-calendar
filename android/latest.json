@@ -1,11 +1,12 @@
 {
-  "version": "2.0.46.12",
-  "versionCode": 52,
+  "version": "2.0.46.13",
+  "versionCode": 53,
   "packageName": "com.yourname.calendar",
-  "apk": "Calendar_2.0.46.12.apk",
-  "sha256": "875e5e37af17ff71175ba60155ea6202dc698801e6869886aa9c59d8d1aa9e09",
+  "apk": "Calendar_2.0.46.13.apk",
+  "sha256": "bba4eff690e0eda3d2be47993e4cef7cec05918428c0874ac2d11abb79dd1a48",
   "notes": [
-    "半屏日曆採用較大、較暖色的聖誕插畫",
-    "調整事件時間欄，確保「全日」完整顯示並靠右對齊"
+    "半屏月曆全部 53 款節氣、傳統節日及公眾假期插畫統一使用新版水彩排版",
+    "新增 52 款半屏專用插畫，沿用已確認的暖色聖誕插畫",
+    "統一插畫留白，保留全日及事件時間右欄空間"
   ]
 }
