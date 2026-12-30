@@ -1183,13 +1183,14 @@ select{font-family:inherit}
 <script>
   const CAT_KEY='calendar_categories_v1',ACTIVE_CAT_KEY='calendar_active_cats_v1';
   const COLOR_PALETTE=['#6366f1','#8b5cf6','#d946ef','#ec4899','#f43f5e','#f97316','#f59e0b','#eab308','#84cc16','#10b981','#14b8a6','#06b6d4','#0ea5e9','#3b82f6','#64748b'];
-  const DEFAULT_CATEGORIES=[{id:'work',name:'工作職業',color:'#6366f1'},{id:'personal',name:'個人生活',color:'#10b981'},{id:'family',name:'家庭聚會',color:'#f59e0b'},{id:'health',name:'健康運動',color:'#d946ef'},{id:'holiday',name:'節假日',color:'#f43f5e'},{id:'anniversary',name:'生日和紀念日',color:'#f97316'}];
+  const LEGACY_DEFAULT_CATEGORIES=[{"id":"work","name":"工作職業","color":"#6366f1"},{"id":"personal","name":"個人生活","color":"#10b981"},{"id":"family","name":"家庭聚會","color":"#f59e0b"},{"id":"health","name":"健康運動","color":"#d946ef"},{"id":"holiday","name":"節假日","color":"#f43f5e"},{"id":"anniversary","name":"生日和紀念日","color":"#f97316"}];
+  const DEFAULT_CATEGORIES=[{"id":"work","name":"工作","color":"#6366f1"},{"id":"personal","name":"個人生活","color":"#10b981"},{"id":"family","name":"聚會","color":"#0ea5e9"},{"id":"health","name":"學習","color":"#06b6d4"},{"id":"holiday","name":"節假日","color":"#f43f5e"},{"id":"anniversary","name":"生日和紀念日","color":"#eab308"}];
   const HOLIDAY_CAT_ID='holiday',ANNIVERSARY_CAT_ID='anniversary';
   function ensureAnniversaryCategory(){
     if(!Array.isArray(state.categories)) state.categories=[];
     let cat=state.categories.find(c=>c.id===ANNIVERSARY_CAT_ID);
     if(!cat){
-      cat={id:ANNIVERSARY_CAT_ID,name:'生日和紀念日',color:'#f97316'};
+      cat={...DEFAULT_CATEGORIES.find(category=>category.id===ANNIVERSARY_CAT_ID)};
       state.categories.push(cat);
       if(typeof saveCategories==='function') saveCategories();
     }else if(cat.name!=='生日和紀念日'){
@@ -1293,7 +1294,20 @@ select{font-family:inherit}
   const _counterSettings=loadCounterSettings();state.counterMode=_counterSettings.mode;state.counterSelectedIdsByMode=_counterSettings.selectedIdsByMode;state.counterSelectedIds=_counterSettings.selectedIds;
   let editingCategoryId=null,newCatColor=COLOR_PALETTE[0];
 
-  function loadCategories(){try{const s=calendarStorage.getItem(CAT_KEY);if(s){const a=JSON.parse(s);if(Array.isArray(a)&&a.length)return a}}catch(e){}return DEFAULT_CATEGORIES.map(c=>({...c}))}
+  function loadCategories(){
+    try{
+      const categories=JSON.parse(calendarStorage.getItem(CAT_KEY));
+      if(Array.isArray(categories)&&categories.length){
+        const usesLegacyDefaults=categories.length===LEGACY_DEFAULT_CATEGORIES.length&&
+          categories.every((item,index)=>{
+            const old=LEGACY_DEFAULT_CATEGORIES[index];
+            return item?.id===old.id&&item.name===old.name&&item.color===old.color;
+          });
+        if(!usesLegacyDefaults)return categories;
+      }
+    }catch(e){}
+    return DEFAULT_CATEGORIES.map(category=>({...category}));
+  }
   function saveCategories(){calendarStorage.setItem(CAT_KEY,JSON.stringify(state.categories));if(window.syncAndroidWidget)window.syncAndroidWidget();if(window.currentUser&&window.__calendarInitialized&&!window.__calendarLoadingAccount&&typeof window.saveCategoriesToCloud==='function'){window.saveCategoriesToCloud().catch(e=>console.error(e))}}
   function loadActiveCats(){try{const s=calendarStorage.getItem(ACTIVE_CAT_KEY);if(s){const a=JSON.parse(s);if(Array.isArray(a))return a}}catch(e){}return null}
   function saveActiveCats(){calendarStorage.setItem(ACTIVE_CAT_KEY,JSON.stringify(state.activeCategories));if(window.syncAndroidWidget)window.syncAndroidWidget();if(window.currentUser&&window.__calendarInitialized&&!window.__calendarLoadingAccount&&typeof window.saveCategoriesToCloud==='function'){window.saveCategoriesToCloud().catch(e=>console.error(e))}}
